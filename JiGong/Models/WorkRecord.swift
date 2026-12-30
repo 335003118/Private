@@ -111,6 +111,8 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     var overtimeRate: Double = 17
     /// 这一笔的工钱
     var amount: Double = 169
+    /// 手动修改过工钱时保存修改后的金额；nil 表示按上班/加班自动计算
+    var manualAmount: Double? = nil
 
     var note: String = ""
     /// 照片文件名（存在本机 Application Support/JiGong/Photos 下）
@@ -126,9 +128,13 @@ struct WorkRecord: Identifiable, Codable, Hashable {
         return days
     }
 
-    /// 重新计算工钱
+    /// 重新计算工钱（手动改过金额就按手动金额，不再被自动计算覆盖）
     func recalculated(standardHours: Double = 8) -> WorkRecord {
         var r = self
+        if let manual = manualAmount {
+            r.amount = ((max(0, manual)) * 100).rounded() / 100
+            return r
+        }
         switch kind {
         case .point:
             if isRest {
