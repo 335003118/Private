@@ -484,8 +484,6 @@ struct RecordEditorView: View {
 
     /// 补助金额（元，文本输入）
     @State private var subsidyText: String
-    /// 兼容旧版保存过的手动工钱，编辑旧记录时原样保留
-    @State private var legacyManualAmount: Double?
 
     // 弹窗
     @State private var photoPickerItem: PhotosPickerItem?
@@ -524,7 +522,6 @@ struct RecordEditorView: View {
         _financeKind = State(initialValue: fin?.kind ?? .loan)
         _financeAmountText = State(initialValue: fin.map { $0.amount > 0 ? Fmt.money($0.amount) : "" } ?? "")
         _subsidyText = State(initialValue: rec.map { ($0.subsidyAmount ?? 0) > 0 ? Fmt.money($0.subsidyAmount ?? 0) : "" } ?? "")
-        _legacyManualAmount = State(initialValue: rec?.manualAmount)
     }
 
     // MARK: - 计算属性
@@ -588,10 +585,9 @@ struct RecordEditorView: View {
         ((max(0, parseNumber(subsidyText))) * 100).rounded() / 100
     }
 
-    /// 工钱：旧版手动工钱（如果有）或自动计算，再加补助
+    /// 工钱：自动计算 + 补助
     private var totalPay: Double {
-        let base = legacyManualAmount ?? autoPay
-        return ((max(0, base) + subsidy) * 100).rounded() / 100
+        return ((max(0, autoPay) + subsidy) * 100).rounded() / 100
     }
 
     private var primaryWorkButtonTitle: String {
@@ -1498,7 +1494,7 @@ struct RecordEditorView: View {
         r.unitName = trimmedUnit.isEmpty ? project.quantityUnit : trimmedUnit
         r.dayWage = project.dayWage
         r.overtimeRate = project.effectiveOvertimeRate(standardHours: standardHours)
-        r.manualAmount = legacyManualAmount
+        r.manualAmount = nil
         r.subsidyAmount = subsidy
         r.standardHours = standardHours
         var text = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1558,7 +1554,6 @@ struct RecordEditorView: View {
         quantityText = ""
         unitPriceText = ""
         subsidyText = ""
-        legacyManualAmount = nil
         note = ""
         existingPhotos = []
         removedPhotos = []
