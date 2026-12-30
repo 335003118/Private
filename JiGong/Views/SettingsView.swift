@@ -49,7 +49,7 @@ struct SettingsView: View {
                     Text("苹果记工")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v2.2 · 巨魔 TrollStore 版")
+                    Text("v2.3 · 巨魔 TrollStore 版")
                         .font(.system(size: 12))
                         .foregroundColor(.white.opacity(0.9))
                 }
@@ -65,7 +65,7 @@ struct SettingsView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.white)
                         .lineLimit(1)
-                    Text("上班 \(Fmt.money(project.dayWage))元/个工 · 加班 \(Fmt.money(project.overtimeRate))元/小时")
+                    Text("上班 \(Fmt.money(project.dayWage))元/个工 · \(project.overtimeDisplayText)")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.88))
                 }
@@ -114,7 +114,7 @@ struct SettingsView: View {
                         Text("记工项目")
                             .font(.system(size: 15))
                             .foregroundColor(Theme.textPrimary)
-                        Text("上班、加班单价在项目里单独设置")
+                        Text("上班、加班单价在项目或记工页工钱里设置")
                             .font(.system(size: 11))
                             .foregroundColor(Theme.textTertiary)
                     }
@@ -334,7 +334,7 @@ struct SettingsView: View {
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textSecondary)
                 Spacer()
-                Text("2.2（TrollStore 巨魔免签版）")
+                Text("2.3（TrollStore 巨魔免签版）")
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textPrimary)
             }
