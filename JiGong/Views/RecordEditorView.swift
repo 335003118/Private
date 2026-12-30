@@ -4,7 +4,7 @@ import UIKit
 
 /// 输入数字（选工天 / 选小时 / 加班天数…）的小弹窗
 struct NumberPrompt: Identifiable {
-    enum Kind {
+    enum Kind: Equatable {
         case workDays
         case workHours
         case overtimeHours
@@ -119,107 +119,329 @@ private struct NumberInputSheet: View {
     }
 }
 
-/// 手动修改这一笔的工钱金额
-private struct AmountEditSheet: View {
+/// 请选择上班/加班时长：0.5 小时一档的四列网格 + 自定义输入
+private struct HourGridSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let currentAmount: Double
-    let autoAmount: Double
-    let isOverridden: Bool
+    let prompt: NumberPrompt
     let onDone: (Double) -> Void
-    let onReset: () -> Void
 
-    @State private var text: String = ""
-    @FocusState private var focused: Bool
+    @State private var selected: Double?
+    @State private var customText: String = ""
+    @FocusState private var customFocused: Bool
+
+    private let values: [Double] = stride(from: 0.5, through: 24.0, by: 0.5).map { $0 }
+
+    private var sheetTitle: String {
+        prompt.kind == .workHours ? "请选择上班时长" : "请选择加班时长"
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("修改这笔的工钱金额（元）")
-                    .font(.system(size: 14))
-                    .foregroundColor(Theme.textSecondary)
-                HStack(spacing: 8) {
-                    Text("¥")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(Theme.blue)
-                    TextField("0.00", text: $text)
-                        .keyboardType(.decimalPad)
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .foregroundColor(Theme.blue)
-                        .focused($focused)
-                    if !text.isEmpty {
-                        Button {
-                            text = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 17))
-                                .foregroundColor(Theme.textTertiary)
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 12) {
+                        HStack(spacing: 6) {
+                            TextField("输入小时", text: $customText)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.center)
+                                .font(.system(size: 16))
+                                .foregroundColor(Theme.textPrimary)
+                                .focused($customFocused)
+                                .onChange(of: customText) { newValue in
+                                    if !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        selected = nil
+                                    }
+                                }
+                            Image(systemName: "pencil")
+                                .font(.system(size: 13))
+                                .foregroundColor(Theme.textPrimary)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 12)
+                        .frame(height: 42)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(Theme.separator.opacity(0.85), lineWidth: 0.7)
+                        )
+
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 8) {
+                            ForEach(values, id: \.self) { value in
+                                Button {
+                                    selected = value
+                                    customText = ""
+                                    customFocused = false
+                                } label: {
+                                    Text(String(format: "%.1f小时", value))
+                                        .font(.system(size: 14))
+                                        .foregroundColor(selected == value ? Theme.blue : Theme.textPrimary)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 38)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                .fill(selected == value ? Theme.blueLight : Color.white)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                                .stroke(
+                                                    selected == value ? Theme.blue : Theme.separator.opacity(0.55),
+                                                    lineWidth: selected == value ? 1.4 : 0.7
+                                                )
+                                        )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
-                    Text("元")
-                        .font(.system(size: 15))
-                        .foregroundColor(Theme.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 10)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 58)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.chip))
 
-                Text("自动计算金额：¥\(Fmt.money2(autoAmount))")
-                    .font(.system(size: 12))
-                    .foregroundColor(Theme.textTertiary)
-
-                if isOverridden {
-                    Button {
-                        onReset()
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.counterclockwise")
-                                .font(.system(size: 12, weight: .semibold))
-                            Text("恢复自动计算（¥\(Fmt.money2(autoAmount))）")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                        .foregroundColor(Theme.blue)
+                Button {
+                    confirm()
+                } label: {
+                    Text("确定")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.blueLight))
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Text("修改后，这一笔按你填的金额记账；以后想改回自动计算，再点工钱这一行即可恢复。")
-                        .font(.system(size: 12))
-                        .foregroundColor(Theme.textTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(height: 46)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.blue))
                 }
-
-                Spacer(minLength: 0)
+                .buttonStyle(.plain)
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
             }
-            .padding(18)
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("修改金额")
+            .navigationTitle(sheetTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundColor(Theme.textSecondary)
-                }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("确定") {
-                        onDone(max(0, parseNumber(text)))
+                    Button {
                         dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(Theme.textPrimary)
                     }
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(Theme.blue)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") { customFocused = false }
+                        .foregroundColor(Theme.blue)
                 }
             }
         }
-        .presentationDetents([.height(330)])
-        .onAppear {
-            text = Fmt.money2(currentAmount)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                focused = true
+        .presentationDetents([.large])
+    }
+
+    private func confirm() {
+        let trimmed = customText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let selected = selected {
+            onDone(max(0, selected))
+        } else if !trimmed.isEmpty {
+            onDone(max(0, parseNumber(trimmed)))
+        } else {
+            onDone(max(0, parseNumber(prompt.initial)))
+        }
+        dismiss()
+    }
+}
+
+/// 点工标准弹层：上班 X 小时 = 1 个工 = X 元，加班按小时/按工天，设置后自动计算工钱
+private struct PointStandardSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let project: WorkProject
+    let standardHours: Double
+    let onSave: (WorkProject, Double) -> Void
+
+    @State private var hoursText: String
+    @State private var dayWageText: String
+    @State private var overtimeHourText: String
+    @State private var overtimeDayText: String
+    @State private var overtimeByDay: Bool
+
+    init(project: WorkProject, standardHours: Double, onSave: @escaping (WorkProject, Double) -> Void) {
+        self.project = project
+        self.standardHours = standardHours
+        self.onSave = onSave
+        let hours = max(1, min(24, standardHours))
+        _hoursText = State(initialValue: Fmt.money(hours))
+        _dayWageText = State(initialValue: Fmt.money(project.dayWage))
+        _overtimeHourText = State(initialValue: Fmt.money(project.effectiveOvertimeRate(standardHours: hours)))
+        _overtimeDayText = State(initialValue: Fmt.money(project.overtimeByDay == true ? (project.overtimeDayWage ?? project.dayWage) : project.dayWage))
+        _overtimeByDay = State(initialValue: project.overtimeByDay == true)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Text("点工标准")
+                            .font(.system(size: 15))
+                            .foregroundColor(Theme.textSecondary)
+
+                        workStandardRow
+                        overtimeRow
+
+                        if overtimeByDay {
+                            Text("加班按工天算：1 个工按 \(Fmt.hours(parseNumber(hoursText) > 0 ? parseNumber(hoursText) : standardHours)) 小时折算")
+                                .font(.system(size: 12))
+                                .foregroundColor(Theme.textTertiary)
+                                .padding(.leading, 2)
+                        }
+
+                        Text("修改后按新标准自动计算工钱；已经保存的旧记录金额不变。")
+                            .font(.system(size: 12))
+                            .foregroundColor(Theme.textTertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 20)
+                    .padding(.bottom, 20)
+                }
+
+                Button {
+                    saveAndDismiss()
+                } label: {
+                    Text("确定")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.blue))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+            }
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle(project.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundColor(Theme.textPrimary)
+                    }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") { hideKeyboard() }
+                        .foregroundColor(Theme.blue)
+                }
             }
         }
+        .presentationDetents([.fraction(0.6), .large])
+    }
+
+    private var workStandardRow: some View {
+        HStack(spacing: 4) {
+            Text("上班：")
+                .font(.system(size: 16))
+                .foregroundColor(Theme.textPrimary)
+                .fixedSize()
+            numberBox($hoursText, suffix: "小时", color: Theme.blue, width: 78)
+            Text("=")
+                .font(.system(size: 15))
+                .foregroundColor(Theme.textSecondary)
+            Text("1 个工")
+                .font(.system(size: 16))
+                .foregroundColor(Theme.textPrimary)
+                .fixedSize()
+            Text("=")
+                .font(.system(size: 15))
+                .foregroundColor(Theme.textSecondary)
+            numberBox($dayWageText, suffix: "元", color: Theme.orange, width: 104)
+        }
+    }
+
+    private var overtimeRow: some View {
+        HStack(spacing: 6) {
+            Text("加班：")
+                .font(.system(size: 16))
+                .foregroundColor(Theme.textPrimary)
+                .fixedSize()
+            Text(overtimeByDay ? "1 个工 =" : "1 小时 =")
+                .font(.system(size: 15))
+                .foregroundColor(Theme.textPrimary)
+                .fixedSize()
+            if overtimeByDay {
+                numberBox($overtimeDayText, suffix: "元", color: Theme.orange, width: 96)
+            } else {
+                numberBox($overtimeHourText, suffix: "元", color: Theme.orange, width: 96)
+            }
+            Spacer(minLength: 2)
+            Button {
+                overtimeByDay.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(overtimeByDay ? "按小时算" : "按工天算")
+                        .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundColor(Theme.blue)
+                .padding(.horizontal, 8)
+                .frame(height: 34)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(Theme.blue.opacity(0.7), lineWidth: 1)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func numberBox(_ text: Binding<String>, suffix: String, color: Color, width: CGFloat) -> some View {
+        HStack(spacing: 3) {
+            TextField("0", text: text)
+                .keyboardType(.decimalPad)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundColor(color)
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.7)
+            Text(suffix)
+                .font(.system(size: 11))
+                .foregroundColor(Theme.textSecondary)
+                .fixedSize()
+        }
+        .padding(.horizontal, 8)
+        .frame(width: width, height: 46)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Theme.separator.opacity(0.8), lineWidth: 0.8)
+        )
+    }
+
+    private func saveAndDismiss() {
+        let parsedHours = parseNumber(hoursText)
+        let hours = min(24, max(1, parsedHours > 0 ? parsedHours : standardHours))
+        let dayWage = max(0, parseNumber(dayWageText))
+        var updated = project
+        updated.dayWage = dayWage
+        if overtimeByDay {
+            let dayRate = max(0, parseNumber(overtimeDayText))
+            updated.overtimeByDay = true
+            updated.overtimeDayWage = dayRate
+            updated.overtimeRate = ((dayRate / hours) * 100).rounded() / 100
+        } else {
+            let hourRate = max(0, parseNumber(overtimeHourText))
+            updated.overtimeByDay = false
+            updated.overtimeRate = hourRate
+            updated.overtimeDayWage = ((hourRate * hours) * 100).rounded() / 100
+        }
+        onSave(updated, hours)
+        dismiss()
     }
 }
 
@@ -260,14 +482,17 @@ struct RecordEditorView: View {
     @State private var financeKind: FinanceKind
     @State private var financeAmountText: String
 
-    /// 手动修改后的工钱金额；nil 表示自动计算
-    @State private var manualAmount: Double?
+    /// 补助金额（元，文本输入）
+    @State private var subsidyText: String
+    /// 兼容旧版保存过的手动工钱，编辑旧记录时原样保留
+    @State private var legacyManualAmount: Double?
 
     // 弹窗
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var numberPrompt: NumberPrompt?
     @State private var showDateSheet: Bool = false
-    @State private var showAmountSheet: Bool = false
+    @State private var showStandardSheet: Bool = false
+    @State private var showFutureAlert: Bool = false
     @State private var showDeleteConfirm: Bool = false
 
     init(context: EditorContext) {
@@ -298,7 +523,8 @@ struct RecordEditorView: View {
 
         _financeKind = State(initialValue: fin?.kind ?? .loan)
         _financeAmountText = State(initialValue: fin.map { $0.amount > 0 ? Fmt.money($0.amount) : "" } ?? "")
-        _manualAmount = State(initialValue: rec?.manualAmount)
+        _subsidyText = State(initialValue: rec.map { ($0.subsidyAmount ?? 0) > 0 ? Fmt.money($0.subsidyAmount ?? 0) : "" } ?? "")
+        _legacyManualAmount = State(initialValue: rec?.manualAmount)
     }
 
     // MARK: - 计算属性
@@ -340,13 +566,14 @@ struct RecordEditorView: View {
         return "记工"
     }
 
-    /// 按上班/加班或包工/工量自动算出的工钱
+    /// 按上班/加班或包工/工量自动算出的工钱（不含补助）
     private var autoPay: Double {
         switch kind {
         case .point:
             if isRest { return 0 }
             let effectiveDays = byHour ? workHours / standardHours : days
-            let pay = effectiveDays * project.dayWage + overtimeHours * project.overtimeRate
+            let overtimeRate = project.effectiveOvertimeRate(standardHours: standardHours)
+            let pay = effectiveDays * project.dayWage + overtimeHours * overtimeRate
             return (pay * 100).rounded() / 100
         case .lump:
             return parseNumber(lumpAmountText)
@@ -356,12 +583,15 @@ struct RecordEditorView: View {
         }
     }
 
-    /// 最终工钱：手动改过就用修改后的金额，否则用自动计算
+    /// 补助金额
+    private var subsidy: Double {
+        ((max(0, parseNumber(subsidyText))) * 100).rounded() / 100
+    }
+
+    /// 工钱：旧版手动工钱（如果有）或自动计算，再加补助
     private var totalPay: Double {
-        if let manual = manualAmount {
-            return (max(0, manual) * 100).rounded() / 100
-        }
-        return autoPay
+        let base = legacyManualAmount ?? autoPay
+        return ((max(0, base) + subsidy) * 100).rounded() / 100
     }
 
     private var primaryWorkButtonTitle: String {
@@ -409,8 +639,14 @@ struct RecordEditorView: View {
             handlePhoto(item)
         }
         .sheet(item: $numberPrompt) { prompt in
-            NumberInputSheet(prompt: prompt) { value in
-                applyPrompt(prompt.kind, value: value)
+            if prompt.kind == .workHours || prompt.kind == .overtimeHours {
+                HourGridSheet(prompt: prompt) { value in
+                    applyPrompt(prompt.kind, value: value)
+                }
+            } else {
+                NumberInputSheet(prompt: prompt) { value in
+                    applyPrompt(prompt.kind, value: value)
+                }
             }
         }
         .sheet(isPresented: $showDateSheet) {
@@ -418,18 +654,16 @@ struct RecordEditorView: View {
                 selectedDates = newSet
             }
         }
-        .sheet(isPresented: $showAmountSheet) {
-            AmountEditSheet(
-                currentAmount: totalPay,
-                autoAmount: autoPay,
-                isOverridden: manualAmount != nil,
-                onDone: { value in
-                    manualAmount = (max(0, value) * 100).rounded() / 100
-                },
-                onReset: {
-                    manualAmount = nil
-                }
-            )
+        .sheet(isPresented: $showStandardSheet) {
+            PointStandardSheet(project: project, standardHours: standardHours) { updated, hours in
+                store.updateProject(updated)
+                store.updateStandardHours(hours)
+            }
+        }
+        .alert("时间未到", isPresented: $showFutureAlert) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("还没到这一天，不能提前记工。")
         }
         .alert("删除这条记录？", isPresented: $showDeleteConfirm) {
             Button("删除", role: .destructive) { deleteCurrent() }
@@ -534,6 +768,7 @@ struct RecordEditorView: View {
             quantityForm
         }
         moneyRow
+        subsidyRow
         noteRow
         photoSection
     }
@@ -854,56 +1089,107 @@ struct RecordEditorView: View {
 
     // MARK: - 工钱 / 备注 / 照片
 
+    @ViewBuilder
     private var moneyRow: some View {
-        Button {
-            showAmountSheet = true
-        } label: {
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(Theme.chip)
-                        .frame(width: 24, height: 24)
-                    Text("¥")
-                        .font(.system(size: 13, weight: .bold))
+        if kind == .point {
+            Button {
+                showStandardSheet = true
+            } label: {
+                moneyContent(
+                    line1: "上班 \(Fmt.money(project.dayWage))元/个工",
+                    line2: project.overtimeDisplayText,
+                    showChevron: true
+                )
+            }
+            .buttonStyle(.plain)
+        } else {
+            moneyContent(line1: "自动计算", line2: nil, showChevron: false)
+        }
+    }
+
+    private func moneyContent(line1: String, line2: String?, showChevron: Bool) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(Theme.chip)
+                    .frame(width: 24, height: 24)
+                Text("¥")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Theme.textSecondary)
+            }
+            Text("工钱")
+                .font(.system(size: 15))
+                .foregroundColor(Theme.textPrimary)
+            Text("¥\(Fmt.money2(totalPay))")
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundColor(Theme.blue)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(line1)
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textSecondary)
+                if let line2 = line2 {
+                    Text(line2)
+                        .font(.system(size: 11))
                         .foregroundColor(Theme.textSecondary)
                 }
-                Text("工钱")
-                    .font(.system(size: 15))
-                    .foregroundColor(Theme.textPrimary)
-                Text("¥\(Fmt.money2(totalPay))")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundColor(Theme.blue)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 3) {
-                    if manualAmount != nil {
-                        Text("已手动修改")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(Theme.orange)
-                        Text("自动 ¥\(Fmt.money2(autoPay))")
-                            .font(.system(size: 11))
-                            .foregroundColor(Theme.textSecondary)
-                    } else {
-                        Text("自动计算")
-                            .font(.system(size: 11))
-                            .foregroundColor(Theme.textSecondary)
-                        Text("点此修改金额")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(Theme.blue)
-                    }
-                }
-                .lineLimit(1)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            if showChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(Theme.textTertiary)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 58)
-            .background(panelBackground)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 58)
+        .background(panelBackground)
+        .contentShape(Rectangle())
+    }
+
+    private var subsidyRow: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(Theme.chip)
+                    .frame(width: 24, height: 24)
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Theme.textSecondary)
+            }
+            Text("补助金额")
+                .font(.system(size: 15))
+                .foregroundColor(Theme.textPrimary)
+            Spacer(minLength: 4)
+            Text("¥")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundColor(Theme.textSecondary)
+            TextField("0.00", text: $subsidyText)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .foregroundColor(Theme.blue)
+                .frame(width: 86)
+            Text("元")
+                .font(.system(size: 13))
+                .foregroundColor(Theme.textSecondary)
+            if !subsidyText.isEmpty {
+                Button {
+                    subsidyText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 15))
+                        .foregroundColor(Theme.textTertiary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 54)
+        .background(panelBackground)
     }
 
     private var noteRow: some View {
@@ -1211,12 +1497,10 @@ struct RecordEditorView: View {
         let trimmedUnit = unitName.trimmingCharacters(in: .whitespacesAndNewlines)
         r.unitName = trimmedUnit.isEmpty ? project.quantityUnit : trimmedUnit
         r.dayWage = project.dayWage
-        r.overtimeRate = project.overtimeRate
-        if let manual = manualAmount {
-            r.manualAmount = ((max(0, manual)) * 100).rounded() / 100
-        } else {
-            r.manualAmount = nil
-        }
+        r.overtimeRate = project.effectiveOvertimeRate(standardHours: standardHours)
+        r.manualAmount = legacyManualAmount
+        r.subsidyAmount = subsidy
+        r.standardHours = standardHours
         var text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if r.kind == .point && r.isRest && text.isEmpty {
             text = "正常休息"
@@ -1233,8 +1517,17 @@ struct RecordEditorView: View {
         return r.recalculated(standardHours: store.settings.standardHours)
     }
 
+    private func hasFutureDate(_ dates: Set<Date>) -> Bool {
+        let today = calendar.startOfDay(for: Date())
+        return dates.contains { calendar.startOfDay(for: $0) > today }
+    }
+
     private func saveNewWork(continueAfter: Bool) {
         guard !selectedDates.isEmpty else { return }
+        if hasFutureDate(selectedDates) {
+            showFutureAlert = true
+            return
+        }
         let dates = selectedDates.sorted()
         let list = dates.map { makeRecord(for: $0) }
         store.addRecords(list)
@@ -1264,7 +1557,8 @@ struct RecordEditorView: View {
         lumpAmountText = ""
         quantityText = ""
         unitPriceText = ""
-        manualAmount = nil
+        subsidyText = ""
+        legacyManualAmount = nil
         note = ""
         existingPhotos = []
         removedPhotos = []
@@ -1275,6 +1569,10 @@ struct RecordEditorView: View {
     }
 
     private func saveNewFinance() {
+        if hasFutureDate(selectedDates) {
+            showFutureAlert = true
+            return
+        }
         let date = selectedDates.sorted().first ?? Date()
         let item = FinanceRecord(
             date: calendar.startOfDay(for: date),
@@ -1288,6 +1586,10 @@ struct RecordEditorView: View {
     }
 
     private func saveEdit() {
+        if hasFutureDate(selectedDates) {
+            showFutureAlert = true
+            return
+        }
         if let existing = context.record {
             var r = makeRecord(for: selectedDates.sorted().first ?? existing.date)
             r.id = existing.id
