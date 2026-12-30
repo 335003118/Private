@@ -146,7 +146,7 @@ struct DayDetailView: View {
     private var actionButtons: some View {
         HStack(spacing: 10) {
             Button {
-                editorContext = EditorContext(record: nil, mode: .work, date: date, projectID: projectID)
+                editorContext = EditorContext(record: nil, mode: .work, date: date, projectID: projectID, onSaved: { dismiss() })
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "plus")
@@ -162,7 +162,7 @@ struct DayDetailView: View {
             .buttonStyle(.plain)
 
             Button {
-                editorContext = EditorContext(finance: nil, mode: .finance, date: date, projectID: projectID)
+                editorContext = EditorContext(finance: nil, mode: .finance, date: date, projectID: projectID, onSaved: { dismiss() })
             } label: {
                 Text("记借支 / 结算")
                     .font(.system(size: 15, weight: .semibold))
