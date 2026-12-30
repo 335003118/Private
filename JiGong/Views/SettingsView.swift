@@ -1,31 +1,9 @@
 import SwiftUI
-import UIKit
-import UniformTypeIdentifiers
 
-private struct ExportedFile: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
-private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
-}
-
-/// “我的”页：项目入口、标准工时、坚果云云备份、导入导出、关于
+/// “我的”页：项目入口、标准工时、坚果云云备份、关于
 struct SettingsView: View {
     @EnvironmentObject var store: WorkStore
     var onOpenProjects: () -> Void = {}
-
-    @State private var exportItem: ExportedFile?
-    @State private var showImporter: Bool = false
-    @State private var showEraseConfirm: Bool = false
-    @State private var alertMessage: String?
 
     private var project: WorkProject { store.currentProject }
 
@@ -45,9 +23,6 @@ struct SettingsView: View {
                 sectionTitle("云备份（坚果云）")
                 cloudCard
 
-                sectionTitle("数据管理")
-                dataCard
-
                 sectionTitle("关于")
                 aboutCard
             }
@@ -55,36 +30,6 @@ struct SettingsView: View {
             .padding(.bottom, 28)
         }
         .background(Theme.background.ignoresSafeArea())
-        .sheet(item: $exportItem) { item in
-            ShareSheet(url: item.url)
-        }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.json],
-            allowsMultipleSelection: false
-        ) { result in
-            handleImport(result)
-        }
-        .confirmationDialog("清空全部记录？", isPresented: $showEraseConfirm) {
-            Button("清空全部记工和借支/结算", role: .destructive) {
-                store.eraseAllRecords()
-                alertMessage = "已清空全部记录，项目和设置保留。"
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("只清空记录，项目和设置保留；清空后不能恢复，云端备份会在下次自动上传时被覆盖。")
-        }
-        .alert(
-            "提示",
-            isPresented: Binding(
-                get: { alertMessage != nil },
-                set: { if !$0 { alertMessage = nil } }
-            )
-        ) {
-            Button("知道了", role: .cancel) { alertMessage = nil }
-        } message: {
-            Text(alertMessage ?? "")
-        }
     }
 
     // MARK: - 顶部卡片
@@ -104,7 +49,7 @@ struct SettingsView: View {
                     Text("苹果记工")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v2.0 · 巨魔 TrollStore 版")
+                    Text("v2.1 · 巨魔 TrollStore 版")
                         .font(.system(size: 12))
                         .foregroundColor(.white.opacity(0.9))
                 }
@@ -380,92 +325,6 @@ struct SettingsView: View {
         .panel(padding: 14)
     }
 
-    // MARK: - 数据管理
-
-    private var dataCard: some View {
-        VStack(spacing: 0) {
-            dataRow(icon: "tablecells", title: "导出记工明细（CSV）", detail: "Excel、WPS 都能打开") {
-                if let url = store.csvFileURL() {
-                    exportItem = ExportedFile(url: url)
-                } else {
-                    alertMessage = "导出失败，请稍后再试。"
-                }
-            }
-            Divider().background(Theme.separator).padding(.leading, 46)
-            dataRow(icon: "shippingbox", title: "导出完整备份（JSON）", detail: "包含记工、借支结算和项目设置") {
-                if let url = store.backupFileURL() {
-                    exportItem = ExportedFile(url: url)
-                } else {
-                    alertMessage = "导出失败，请稍后再试。"
-                }
-            }
-            Divider().background(Theme.separator).padding(.leading, 46)
-            dataRow(icon: "square.and.arrow.down", title: "从备份恢复", detail: "选择之前导出的 JSON 备份文件") {
-                showImporter = true
-            }
-            Divider().background(Theme.separator).padding(.leading, 46)
-            dataRow(icon: "trash", title: "清空全部记录", detail: "保留项目和设置，删除后不能恢复", danger: true) {
-                showEraseConfirm = true
-            }
-        }
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Theme.separator.opacity(0.75), lineWidth: 0.6)
-        )
-    }
-
-    private func dataRow(
-        icon: String,
-        title: String,
-        detail: String,
-        danger: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                RowIcon(systemName: icon, color: danger ? Theme.danger : Theme.textSecondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 15))
-                        .foregroundColor(danger ? Theme.danger : Theme.textPrimary)
-                    Text(detail)
-                        .font(.system(size: 11))
-                        .foregroundColor(Theme.textTertiary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(Theme.textTertiary)
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func handleImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            alertMessage = "选择文件失败：\(error.localizedDescription)"
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                if let count = store.restore(from: data) {
-                    alertMessage = "恢复成功：共恢复 \(count) 条记工记录。"
-                } else {
-                    alertMessage = "恢复失败：这个文件不是有效的记工备份。"
-                }
-            } catch {
-                alertMessage = "读取备份失败：\(error.localizedDescription)"
-            }
-        }
-    }
-
     // MARK: - 关于
 
     private var aboutCard: some View {
@@ -475,12 +334,12 @@ struct SettingsView: View {
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textSecondary)
                 Spacer()
-                Text("2.0（TrollStore 巨魔免签版）")
+                Text("2.1（TrollStore 巨魔免签版）")
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textPrimary)
             }
             Divider().background(Theme.separator)
-            Text("数据默认只保存在这台手机上；开启坚果云备份后，记完账会自动保存一份到你的坚果云网盘。卸载 App 前请先上传或导出备份。")
+            Text("数据默认只保存在这台手机上；开启坚果云备份后，记完账会自动保存一份到你的坚果云网盘。卸载 App 前请先在「云备份」里点「立即上传到云端」。")
                 .font(.system(size: 12))
                 .foregroundColor(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
