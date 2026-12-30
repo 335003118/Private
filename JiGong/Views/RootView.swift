@@ -13,6 +13,8 @@ struct EditorContext: Identifiable {
     var mode: EditorMode = .work
     var date: Date = Date()
     var projectID: UUID? = nil
+    /// 从“当日明细”里新建保存后，顺便把明细弹窗也关掉，直接回日历
+    var onSaved: (() -> Void)? = nil
 }
 
 struct RootView: View {
