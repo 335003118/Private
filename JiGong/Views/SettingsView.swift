@@ -49,7 +49,7 @@ struct SettingsView: View {
                     Text("苹果记工")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v2.1 · 巨魔 TrollStore 版")
+                    Text("v2.2 · 巨魔 TrollStore 版")
                         .font(.system(size: 12))
                         .foregroundColor(.white.opacity(0.9))
                 }
@@ -334,7 +334,7 @@ struct SettingsView: View {
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textSecondary)
                 Spacer()
-                Text("2.1（TrollStore 巨魔免签版）")
+                Text("2.2（TrollStore 巨魔免签版）")
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textPrimary)
             }
