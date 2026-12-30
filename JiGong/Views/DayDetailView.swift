@@ -97,6 +97,7 @@ struct DayDetailView: View {
                 Button("取消", role: .cancel) { financeToDelete = nil }
             }
         }
+        .presentationDetents([.fraction(0.6)])
     }
 
     // MARK: - 顶部
