@@ -25,6 +25,7 @@ struct HomeView: View {
     @State private var monthAnchor: Date = Date()
     @State private var daySheet: DaySheetItem?
     @State private var editorContext: EditorContext?
+    @State private var showFutureAlert: Bool = false
     @AppStorage("homeHideMoney") private var hideMoney: Bool = false
 
     private let calendar = Calendar.current
@@ -145,7 +146,7 @@ struct HomeView: View {
                     .padding(.top, 16)
                 calendarGrid
                     .padding(.top, 6)
-                Text("点空白日期直接记工，点已有记录的日期看明细")
+                Text("点空白日期直接记工，点已有记录的日期看明细（未来日期不能提前记）")
                     .font(.system(size: 11))
                     .foregroundColor(Theme.textTertiary)
                     .frame(maxWidth: .infinity)
@@ -162,6 +163,11 @@ struct HomeView: View {
         .fullScreenCover(item: $editorContext) { context in
             RecordEditorView(context: context)
                 .environmentObject(store)
+        }
+        .alert("时间未到", isPresented: $showFutureAlert) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("还没到这一天，不能提前记工。")
         }
     }
 
@@ -304,6 +310,8 @@ struct HomeView: View {
 
     private func dayCell(date: Date, summary: DaySummary?) -> some View {
         let today = calendar.isDateInToday(date)
+        let todayStart = calendar.startOfDay(for: Date())
+        let future = calendar.startOfDay(for: date) > todayStart
         let selected = daySheet != nil && calendar.isDate(daySheet!.date, inSameDayAs: date)
         let hasAny = (summary?.recordCount ?? 0) > 0
         let bg: Color = (today || selected) ? Theme.blueLight : Color.white
@@ -316,7 +324,7 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 Text(today ? "今" : "\(calendar.component(.day, from: date))")
                     .font(.system(size: 19, weight: .bold, design: .rounded))
-                    .foregroundColor(today ? Theme.blue : Theme.textPrimary)
+                    .foregroundColor(future ? Theme.textTertiary : (today ? Theme.blue : Theme.textPrimary))
                     .frame(height: 24)
                 Text(LunarCalendar.text(for: date))
                     .font(.system(size: 10))
@@ -369,6 +377,7 @@ struct HomeView: View {
                         .padding(.trailing, 3)
                 }
             }
+            .opacity(future ? 0.45 : 1)
         }
         .buttonStyle(.plain)
     }
@@ -402,6 +411,11 @@ struct HomeView: View {
     }
 
     private func handleTap(_ date: Date) {
+        let today = calendar.startOfDay(for: Date())
+        if calendar.startOfDay(for: date) > today {
+            showFutureAlert = true
+            return
+        }
         let dayRecords = store.records(on: date, projectID: project.id)
         let dayFinances = store.finances(on: date, projectID: project.id)
         if dayRecords.isEmpty && dayFinances.isEmpty {
