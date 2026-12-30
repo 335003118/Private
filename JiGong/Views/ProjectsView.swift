@@ -41,11 +41,19 @@ struct ProjectsView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .new:
-                ProjectEditSheet(project: WorkProject(name: "", dayWage: 169, overtimeRate: 17), isNew: true) { newProject in
+                ProjectEditSheet(
+                    project: WorkProject(name: "", dayWage: 169, overtimeRate: 17),
+                    isNew: true,
+                    standardHours: store.settings.standardHours
+                ) { newProject in
                     store.addProject(newProject)
                 }
             case .edit(let project):
-                ProjectEditSheet(project: project, isNew: false) { updated in
+                ProjectEditSheet(
+                    project: project,
+                    isNew: false,
+                    standardHours: store.settings.standardHours
+                ) { updated in
                     store.updateProject(updated)
                 }
             }
@@ -115,7 +123,7 @@ struct ProjectsView: View {
                                     .background(Capsule().fill(Theme.blue))
                             }
                         }
-                        Text("上班 \(Fmt.money(project.dayWage))元/个工 · 加班 \(Fmt.money(project.overtimeRate))元/小时")
+                        Text("上班 \(Fmt.money(project.dayWage))元/个工 · \(project.overtimeDisplayText)")
                             .font(.system(size: 12))
                             .foregroundColor(Theme.textSecondary)
                         HStack(spacing: 8) {
