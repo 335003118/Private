@@ -135,7 +135,7 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     var overtimeRate: Double = 17
     /// 这一笔的工钱
     var amount: Double = 169
-    /// 手动修改过工钱时保存修改后的金额；nil 表示按上班/加班自动计算
+    /// 旧版手动改金额字段（仅为兼容旧数据保留，计算时不再使用）
     var manualAmount: Double? = nil
     /// 这一笔的补助金额（额外补贴，计入总工钱）
     var subsidyAmount: Double? = nil
@@ -160,14 +160,11 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     /// 补助金额（保证不为负）
     var subsidy: Double { max(0, subsidyAmount ?? 0) }
 
-    /// 重新计算工钱（手动改过金额就按手动金额，再加补助；否则按标准自动计算）
+    /// 重新计算工钱：按上班/加班或包工/工量自动算，再加补助
     func recalculated(standardHours: Double = 8) -> WorkRecord {
         var r = self
         let extra = (subsidy * 100).rounded() / 100
-        if let manual = manualAmount {
-            r.amount = (((max(0, manual)) + extra) * 100).rounded() / 100
-            return r
-        }
+        r.manualAmount = nil
         switch kind {
         case .point:
             if isRest {
