@@ -24,6 +24,7 @@ struct HomeView: View {
 
     @State private var monthAnchor: Date = Date()
     @State private var daySheet: DaySheetItem?
+    @State private var editorContext: EditorContext?
     @AppStorage("homeHideMoney") private var hideMoney: Bool = false
 
     private let calendar = Calendar.current
@@ -114,6 +115,10 @@ struct HomeView: View {
         calendar.monthStart(for: monthAnchor) < calendar.monthStart(for: Date())
     }
 
+    private var isCurrentMonth: Bool {
+        calendar.isSameMonth(monthAnchor, Date())
+    }
+
     private var shareText: String {
         let title = Fmt.monthTitle(monthAnchor)
         let s = monthSummary
@@ -140,6 +145,11 @@ struct HomeView: View {
                     .padding(.top, 16)
                 calendarGrid
                     .padding(.top, 6)
+                Text("点空白日期直接记工，点已有记录的日期看明细")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 24)
@@ -147,6 +157,10 @@ struct HomeView: View {
         .background(Theme.background.ignoresSafeArea())
         .sheet(item: $daySheet) { item in
             DayDetailView(date: item.date, projectID: project.id)
+                .environmentObject(store)
+        }
+        .fullScreenCover(item: $editorContext) { context in
+            RecordEditorView(context: context)
                 .environmentObject(store)
         }
     }
@@ -164,16 +178,24 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
 
-            VStack(spacing: 1) {
-                Text(Fmt.monthTitle(monthAnchor))
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(Theme.textPrimary)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(Theme.blue)
+            Button {
+                if !isCurrentMonth {
+                    monthAnchor = calendar.monthStart(for: Date())
+                }
+            } label: {
+                VStack(spacing: 1) {
+                    Text(Fmt.monthTitle(monthAnchor))
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(Theme.textPrimary)
+                    Text(isCurrentMonth ? "本月" : "点回本月")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(Theme.blue)
+                }
+                .frame(minWidth: 118)
+                .padding(.horizontal, 10)
+                .contentShape(Rectangle())
             }
-            .frame(minWidth: 118)
-            .padding(.horizontal, 10)
+            .buttonStyle(.plain)
 
             Button {
                 shiftMonth(1)
@@ -289,7 +311,7 @@ struct HomeView: View {
         let lineWidth: CGFloat = selected ? 1.4 : 1
 
         return Button {
-            daySheet = DaySheetItem(date: date)
+            handleTap(date)
         } label: {
             VStack(spacing: 0) {
                 Text(today ? "今" : "\(calendar.component(.day, from: date))")
@@ -377,6 +399,17 @@ struct HomeView: View {
             }
         }
         return nil
+    }
+
+    private func handleTap(_ date: Date) {
+        let dayRecords = store.records(on: date, projectID: project.id)
+        let dayFinances = store.finances(on: date, projectID: project.id)
+        if dayRecords.isEmpty && dayFinances.isEmpty {
+            // 空白日期：不再经过“当日明细”中转，直接进记工页，填好点保存即可
+            editorContext = EditorContext(mode: .work, date: date, projectID: project.id)
+        } else {
+            daySheet = DaySheetItem(date: date)
+        }
     }
 
     private func shiftMonth(_ delta: Int) {
