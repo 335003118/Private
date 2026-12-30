@@ -50,6 +50,10 @@ struct WorkProject: Identifiable, Codable, Hashable {
     var dayWage: Double
     /// 加班单价：元/小时
     var overtimeRate: Double
+    /// 加班是否按“个工/工天”算（为空或 false 表示按小时算）
+    var overtimeByDay: Bool? = nil
+    /// 加班按工天算时，1 个工的加班费
+    var overtimeDayWage: Double? = nil
     /// 一个工的单位叫法
     var unitName: String = "个工"
     /// 工量单位，如 件、米、平方
@@ -61,6 +65,8 @@ struct WorkProject: Identifiable, Codable, Hashable {
         name: String,
         dayWage: Double = 169,
         overtimeRate: Double = 17,
+        overtimeByDay: Bool? = nil,
+        overtimeDayWage: Double? = nil,
         unitName: String = "个工",
         quantityUnit: String = "件",
         createdAt: Date = Date()
@@ -69,9 +75,27 @@ struct WorkProject: Identifiable, Codable, Hashable {
         self.name = name
         self.dayWage = dayWage
         self.overtimeRate = overtimeRate
+        self.overtimeByDay = overtimeByDay
+        self.overtimeDayWage = overtimeDayWage
         self.unitName = unitName
         self.quantityUnit = quantityUnit
         self.createdAt = createdAt
+    }
+
+    /// 实际用于记账的加班小时单价（按工天算时自动折算成每小时）
+    func effectiveOvertimeRate(standardHours: Double) -> Double {
+        if overtimeByDay == true {
+            let dayWage = max(0, overtimeDayWage ?? 0)
+            return dayWage / max(standardHours, 1)
+        }
+        return max(0, overtimeRate)
+    }
+
+    var overtimeDisplayText: String {
+        if overtimeByDay == true {
+            return "加班 \(Fmt.money(max(0, overtimeDayWage ?? 0)))元/个工"
+        }
+        return "加班 \(Fmt.money(overtimeRate))元/小时"
     }
 }
 
@@ -113,6 +137,10 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     var amount: Double = 169
     /// 手动修改过工钱时保存修改后的金额；nil 表示按上班/加班自动计算
     var manualAmount: Double? = nil
+    /// 这一笔的补助金额（额外补贴，计入总工钱）
+    var subsidyAmount: Double? = nil
+    /// 记账时的每天标准工时快照（旧记录没有就按当前设置折算）
+    var standardHours: Double? = nil
 
     var note: String = ""
     /// 照片文件名（存在本机 Application Support/JiGong/Photos 下）
@@ -123,31 +151,36 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     func workDays(standardHours: Double = 8) -> Double {
         if kind != .point || isRest { return 0 }
         if byHour {
-            return workHours / max(standardHours, 1)
+            let standard = max(self.standardHours ?? standardHours, 1)
+            return workHours / standard
         }
         return days
     }
 
-    /// 重新计算工钱（手动改过金额就按手动金额，不再被自动计算覆盖）
+    /// 补助金额（保证不为负）
+    var subsidy: Double { max(0, subsidyAmount ?? 0) }
+
+    /// 重新计算工钱（手动改过金额就按手动金额，再加补助；否则按标准自动计算）
     func recalculated(standardHours: Double = 8) -> WorkRecord {
         var r = self
+        let extra = (subsidy * 100).rounded() / 100
         if let manual = manualAmount {
-            r.amount = ((max(0, manual)) * 100).rounded() / 100
+            r.amount = (((max(0, manual)) + extra) * 100).rounded() / 100
             return r
         }
         switch kind {
         case .point:
             if isRest {
-                r.amount = 0
+                r.amount = extra
             } else {
                 let normal = r.workDays(standardHours: standardHours) * r.dayWage
                 let overtime = r.overtimeHours * r.overtimeRate
-                r.amount = ((normal + overtime) * 100).rounded() / 100
+                r.amount = ((normal + overtime + extra) * 100).rounded() / 100
             }
         case .lump:
-            r.amount = r.lumpAmount
+            r.amount = ((r.lumpAmount + extra) * 100).rounded() / 100
         case .quantity:
-            r.amount = ((r.quantity * r.unitPrice) * 100).rounded() / 100
+            r.amount = ((r.quantity * r.unitPrice + extra) * 100).rounded() / 100
         }
         return r
     }
@@ -156,7 +189,9 @@ struct WorkRecord: Identifiable, Codable, Hashable {
     var detailText: String {
         switch kind {
         case .point:
-            if isRest { return "休息" }
+            if isRest {
+                return subsidy > 0 ? "休息 · 补助 \(Fmt.money(subsidy)) 元" : "休息"
+            }
             var parts: [String] = []
             if byHour {
                 parts.append("上班 \(Fmt.hours(workHours)) 小时")
@@ -165,11 +200,14 @@ struct WorkRecord: Identifiable, Codable, Hashable {
             }
             if dayPart != .full { parts.append(dayPart.rawValue) }
             if overtimeHours > 0 { parts.append("加班 \(Fmt.hours(overtimeHours)) 小时") }
+            if subsidy > 0 { parts.append("补助 \(Fmt.money(subsidy)) 元") }
             return parts.joined(separator: " · ")
         case .lump:
-            return "包工 \(Fmt.money(lumpAmount)) 元"
+            let base = "包工 \(Fmt.money(lumpAmount)) 元"
+            return subsidy > 0 ? "\(base) · 补助 \(Fmt.money(subsidy)) 元" : base
         case .quantity:
-            return "工量 \(Fmt.days(quantity))\(unitName) × \(Fmt.money(unitPrice)) 元"
+            let base = "工量 \(Fmt.days(quantity))\(unitName) × \(Fmt.money(unitPrice)) 元"
+            return subsidy > 0 ? "\(base) · 补助 \(Fmt.money(subsidy)) 元" : base
         }
     }
 }
