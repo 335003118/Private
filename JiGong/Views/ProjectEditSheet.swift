@@ -6,6 +6,7 @@ struct ProjectEditSheet: View {
 
     let project: WorkProject
     let isNew: Bool
+    let standardHours: Double
     let onSave: (WorkProject) -> Void
 
     @State private var name: String
@@ -13,13 +14,14 @@ struct ProjectEditSheet: View {
     @State private var overtimeRateText: String
     @State private var quantityUnit: String
 
-    init(project: WorkProject, isNew: Bool, onSave: @escaping (WorkProject) -> Void) {
+    init(project: WorkProject, isNew: Bool, standardHours: Double = 8, onSave: @escaping (WorkProject) -> Void) {
         self.project = project
         self.isNew = isNew
+        self.standardHours = standardHours
         self.onSave = onSave
         _name = State(initialValue: isNew ? "" : project.name)
         _dayWageText = State(initialValue: Fmt.money(project.dayWage))
-        _overtimeRateText = State(initialValue: Fmt.money(project.overtimeRate))
+        _overtimeRateText = State(initialValue: Fmt.money(project.effectiveOvertimeRate(standardHours: standardHours)))
         _quantityUnit = State(initialValue: project.quantityUnit)
     }
 
@@ -59,7 +61,7 @@ struct ProjectEditSheet: View {
                 } header: {
                     Text("工价")
                 } footer: {
-                    Text("工价只影响以后新记的账，已经记好的记录按当时的单价保留。")
+                    Text("工价只影响以后新记的账，已经记好的记录按当时的单价保留。记工页点「工钱」还能设置标准工时和加班按工天算。")
                 }
 
                 Section {
@@ -82,7 +84,13 @@ struct ProjectEditSheet: View {
                         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
                         p.name = trimmed.isEmpty ? (isNew ? "新记工项目" : project.name) : trimmed
                         p.dayWage = max(0, parseNumber(dayWageText))
-                        p.overtimeRate = max(0, parseNumber(overtimeRateText))
+                        let newHourRate = max(0, parseNumber(overtimeRateText))
+                        let oldHourRate = project.effectiveOvertimeRate(standardHours: standardHours)
+                        if isNew || abs(newHourRate - oldHourRate) > 0.0001 {
+                            p.overtimeRate = newHourRate
+                            p.overtimeByDay = false
+                            p.overtimeDayWage = nil
+                        }
                         let unit = quantityUnit.trimmingCharacters(in: .whitespacesAndNewlines)
                         p.quantityUnit = unit.isEmpty ? "件" : unit
                         onSave(p)
