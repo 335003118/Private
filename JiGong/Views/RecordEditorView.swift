@@ -119,7 +119,7 @@ private struct NumberInputSheet: View {
     }
 }
 
-/// 请选择上班/加班时长：0.5 小时一档的四列网格 + 自定义输入
+/// 请选择上班/加班时长：0.5 小时一档的六列网格 + 自定义输入
 private struct HourGridSheet: View {
     @Environment(\.dismiss) private var dismiss
     let prompt: NumberPrompt
@@ -139,12 +139,12 @@ private struct HourGridSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 12) {
+                    VStack(spacing: 8) {
                         HStack(spacing: 6) {
                             TextField("输入小时", text: $customText)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.center)
-                                .font(.system(size: 16))
+                                .font(.system(size: 15))
                                 .foregroundColor(Theme.textPrimary)
                                 .focused($customFocused)
                                 .onChange(of: customText) { newValue in
@@ -153,18 +153,18 @@ private struct HourGridSheet: View {
                                     }
                                 }
                             Image(systemName: "pencil")
-                                .font(.system(size: 13))
+                                .font(.system(size: 12))
                                 .foregroundColor(Theme.textPrimary)
                         }
-                        .padding(.horizontal, 12)
-                        .frame(height: 42)
+                        .padding(.horizontal, 10)
+                        .frame(height: 38)
                         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white))
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .stroke(Theme.separator.opacity(0.85), lineWidth: 0.7)
                         )
 
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 4), spacing: 8) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 6), spacing: 5) {
                             ForEach(values, id: \.self) { value in
                                 Button {
                                     selected = value
@@ -172,12 +172,12 @@ private struct HourGridSheet: View {
                                     customFocused = false
                                 } label: {
                                     Text(String(format: "%.1f小时", value))
-                                        .font(.system(size: 14))
+                                        .font(.system(size: 13))
                                         .foregroundColor(selected == value ? Theme.blue : Theme.textPrimary)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
+                                        .minimumScaleFactor(0.72)
                                         .frame(maxWidth: .infinity)
-                                        .frame(height: 38)
+                                        .frame(height: 32)
                                         .background(
                                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                                 .fill(selected == value ? Theme.blueLight : Color.white)
@@ -195,8 +195,8 @@ private struct HourGridSheet: View {
                         }
                     }
                     .padding(.horizontal, 12)
-                    .padding(.top, 12)
-                    .padding(.bottom, 10)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
                 }
 
                 Button {
@@ -206,13 +206,13 @@ private struct HourGridSheet: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 46)
+                        .frame(height: 44)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.blue))
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 14)
-                .padding(.top, 8)
-                .padding(.bottom, 8)
+                .padding(.top, 6)
+                .padding(.bottom, 6)
             }
             .background(Theme.background.ignoresSafeArea())
             .navigationTitle(sheetTitle)
@@ -234,7 +234,7 @@ private struct HourGridSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.6)])
     }
 
     private func confirm() {
