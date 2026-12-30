@@ -119,6 +119,110 @@ private struct NumberInputSheet: View {
     }
 }
 
+/// 手动修改这一笔的工钱金额
+private struct AmountEditSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let currentAmount: Double
+    let autoAmount: Double
+    let isOverridden: Bool
+    let onDone: (Double) -> Void
+    let onReset: () -> Void
+
+    @State private var text: String = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("修改这笔的工钱金额（元）")
+                    .font(.system(size: 14))
+                    .foregroundColor(Theme.textSecondary)
+                HStack(spacing: 8) {
+                    Text("¥")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundColor(Theme.blue)
+                    TextField("0.00", text: $text)
+                        .keyboardType(.decimalPad)
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundColor(Theme.blue)
+                        .focused($focused)
+                    if !text.isEmpty {
+                        Button {
+                            text = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 17))
+                                .foregroundColor(Theme.textTertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Text("元")
+                        .font(.system(size: 15))
+                        .foregroundColor(Theme.textSecondary)
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 58)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.chip))
+
+                Text("自动计算金额：¥\(Fmt.money2(autoAmount))")
+                    .font(.system(size: 12))
+                    .foregroundColor(Theme.textTertiary)
+
+                if isOverridden {
+                    Button {
+                        onReset()
+                        dismiss()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("恢复自动计算（¥\(Fmt.money2(autoAmount))）")
+                                .font(.system(size: 14, weight: .semibold))
+                        }
+                        .foregroundColor(Theme.blue)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.blueLight))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text("修改后，这一笔按你填的金额记账；以后想改回自动计算，再点工钱这一行即可恢复。")
+                        .font(.system(size: 12))
+                        .foregroundColor(Theme.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(18)
+            .background(Theme.background.ignoresSafeArea())
+            .navigationTitle("修改金额")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("取消") { dismiss() }
+                        .foregroundColor(Theme.textSecondary)
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("确定") {
+                        onDone(max(0, parseNumber(text)))
+                        dismiss()
+                    }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Theme.blue)
+                }
+            }
+        }
+        .presentationDetents([.height(330)])
+        .onAppear {
+            text = Fmt.money2(currentAmount)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                focused = true
+            }
+        }
+    }
+}
+
 /// 记工 / 修改记工 / 记借支结算 / 修改借支结算，全都在这一个页面里
 struct RecordEditorView: View {
     @EnvironmentObject var store: WorkStore
@@ -156,11 +260,14 @@ struct RecordEditorView: View {
     @State private var financeKind: FinanceKind
     @State private var financeAmountText: String
 
+    /// 手动修改后的工钱金额；nil 表示自动计算
+    @State private var manualAmount: Double?
+
     // 弹窗
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var numberPrompt: NumberPrompt?
     @State private var showDateSheet: Bool = false
-    @State private var showRateSheet: Bool = false
+    @State private var showAmountSheet: Bool = false
     @State private var showDeleteConfirm: Bool = false
 
     init(context: EditorContext) {
@@ -191,6 +298,7 @@ struct RecordEditorView: View {
 
         _financeKind = State(initialValue: fin?.kind ?? .loan)
         _financeAmountText = State(initialValue: fin.map { $0.amount > 0 ? Fmt.money($0.amount) : "" } ?? "")
+        _manualAmount = State(initialValue: rec?.manualAmount)
     }
 
     // MARK: - 计算属性
@@ -232,7 +340,8 @@ struct RecordEditorView: View {
         return "记工"
     }
 
-    private var totalPay: Double {
+    /// 按上班/加班或包工/工量自动算出的工钱
+    private var autoPay: Double {
         switch kind {
         case .point:
             if isRest { return 0 }
@@ -245,6 +354,14 @@ struct RecordEditorView: View {
             let pay = parseNumber(quantityText) * parseNumber(unitPriceText)
             return (pay * 100).rounded() / 100
         }
+    }
+
+    /// 最终工钱：手动改过就用修改后的金额，否则用自动计算
+    private var totalPay: Double {
+        if let manual = manualAmount {
+            return (max(0, manual) * 100).rounded() / 100
+        }
+        return autoPay
     }
 
     private var primaryWorkButtonTitle: String {
@@ -301,10 +418,18 @@ struct RecordEditorView: View {
                 selectedDates = newSet
             }
         }
-        .sheet(isPresented: $showRateSheet) {
-            ProjectEditSheet(project: project, isNew: false) { updated in
-                store.updateProject(updated)
-            }
+        .sheet(isPresented: $showAmountSheet) {
+            AmountEditSheet(
+                currentAmount: totalPay,
+                autoAmount: autoPay,
+                isOverridden: manualAmount != nil,
+                onDone: { value in
+                    manualAmount = (max(0, value) * 100).rounded() / 100
+                },
+                onReset: {
+                    manualAmount = nil
+                }
+            )
         }
         .alert("删除这条记录？", isPresented: $showDeleteConfirm) {
             Button("删除", role: .destructive) { deleteCurrent() }
@@ -731,7 +856,7 @@ struct RecordEditorView: View {
 
     private var moneyRow: some View {
         Button {
-            showRateSheet = true
+            showAmountSheet = true
         } label: {
             HStack(spacing: 10) {
                 ZStack {
@@ -752,12 +877,21 @@ struct RecordEditorView: View {
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text("上班 \(Fmt.money(project.dayWage))元/个工")
-                        .font(.system(size: 11))
-                        .foregroundColor(Theme.textSecondary)
-                    Text("加班 \(Fmt.money(project.overtimeRate))元/小时")
-                        .font(.system(size: 11))
-                        .foregroundColor(Theme.textSecondary)
+                    if manualAmount != nil {
+                        Text("已手动修改")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(Theme.orange)
+                        Text("自动 ¥\(Fmt.money2(autoPay))")
+                            .font(.system(size: 11))
+                            .foregroundColor(Theme.textSecondary)
+                    } else {
+                        Text("自动计算")
+                            .font(.system(size: 11))
+                            .foregroundColor(Theme.textSecondary)
+                        Text("点此修改金额")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Theme.blue)
+                    }
                 }
                 .lineLimit(1)
                 Image(systemName: "chevron.right")
@@ -1078,6 +1212,11 @@ struct RecordEditorView: View {
         r.unitName = trimmedUnit.isEmpty ? project.quantityUnit : trimmedUnit
         r.dayWage = project.dayWage
         r.overtimeRate = project.overtimeRate
+        if let manual = manualAmount {
+            r.manualAmount = ((max(0, manual)) * 100).rounded() / 100
+        } else {
+            r.manualAmount = nil
+        }
         var text = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if r.kind == .point && r.isRest && text.isEmpty {
             text = "正常休息"
@@ -1125,6 +1264,7 @@ struct RecordEditorView: View {
         lumpAmountText = ""
         quantityText = ""
         unitPriceText = ""
+        manualAmount = nil
         note = ""
         existingPhotos = []
         removedPhotos = []
