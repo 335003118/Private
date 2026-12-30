@@ -1,39 +1,57 @@
 import Foundation
 
-/// 计薪设置
+/// 全局设置：项目列表、当前项目、标准工时
 struct AppSettings: Codable, Equatable {
-    /// 默认日薪（元/天）
-    var dailyWage: Double
-    /// 每日标准工时（小时）
+    var projects: [WorkProject]
+    var currentProjectID: UUID
+    /// 每天标准工时（选小时折算个工、加班选工天时用到）
     var standardHours: Double
-    /// 加班时薪（元/小时）
-    var overtimeRate: Double
 
-    init(dailyWage: Double = 300, standardHours: Double = 8, overtimeRate: Double = 56.25) {
-        self.dailyWage = dailyWage
+    init() {
+        let first = WorkProject(name: "首个记工项目", dayWage: 169, overtimeRate: 17)
+        self.projects = [first]
+        self.currentProjectID = first.id
+        self.standardHours = 8
+    }
+
+    init(projects: [WorkProject], currentProjectID: UUID, standardHours: Double = 8) {
+        self.projects = projects
+        self.currentProjectID = currentProjectID
         self.standardHours = standardHours
-        self.overtimeRate = overtimeRate
     }
 
     enum CodingKeys: String, CodingKey {
-        case dailyWage
+        case projects
+        case currentProjectID
         case standardHours
-        case overtimeRate
     }
 
-    /// 兼容旧版本数据：缺字段时使用默认值
+    /// 兼容缺字段的情况
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
         let fallback = AppSettings()
-        self.dailyWage = try container.decodeIfPresent(Double.self, forKey: .dailyWage) ?? fallback.dailyWage
-        self.standardHours = try container.decodeIfPresent(Double.self, forKey: .standardHours) ?? fallback.standardHours
-        self.overtimeRate = try container.decodeIfPresent(Double.self, forKey: .overtimeRate) ?? fallback.overtimeRate
+        let savedProjects = try c.decodeIfPresent([WorkProject].self, forKey: .projects) ?? []
+        self.projects = savedProjects.isEmpty ? fallback.projects : savedProjects
+        let savedID = try c.decodeIfPresent(UUID.self, forKey: .currentProjectID)
+        if let savedID = savedID, self.projects.contains(where: { $0.id == savedID }) {
+            self.currentProjectID = savedID
+        } else {
+            self.currentProjectID = self.projects[0].id
+        }
+        let hours = try c.decodeIfPresent(Double.self, forKey: .standardHours) ?? 8
+        self.standardHours = max(hours, 1)
     }
 
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(dailyWage, forKey: .dailyWage)
-        try container.encode(standardHours, forKey: .standardHours)
-        try container.encode(overtimeRate, forKey: .overtimeRate)
+    /// 当前项目（找不到时退回第一个）
+    var currentProject: WorkProject {
+        projects.first(where: { $0.id == currentProjectID }) ?? projects.first ?? WorkProject(name: "首个记工项目")
+    }
+
+    func project(_ id: UUID) -> WorkProject? {
+        projects.first(where: { $0.id == id })
+    }
+
+    func projectName(_ id: UUID) -> String {
+        project(id)?.name ?? "未命名项目"
     }
 }
