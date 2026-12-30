@@ -14,6 +14,12 @@ struct DateSelectSheet: View {
     private let calendar = Calendar.current
     private let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
 
+    private var todayStart: Date { calendar.startOfDay(for: Date()) }
+
+    private var canGoNextMonth: Bool {
+        calendar.monthStart(for: monthAnchor) < calendar.monthStart(for: Date())
+    }
+
     init(allowsMulti: Bool, initialDates: Set<Date>, onDone: @escaping (Set<Date>) -> Void) {
         self.allowsMulti = allowsMulti
         self.initialDates = initialDates
@@ -68,6 +74,8 @@ struct DateSelectSheet: View {
                             .frame(width: 44, height: 40)
                     }
                     .buttonStyle(.plain)
+                    .disabled(!canGoNextMonth)
+                    .opacity(canGoNextMonth ? 1 : 0.3)
                 }
                 .padding(.horizontal, 14)
 
@@ -104,6 +112,10 @@ struct DateSelectSheet: View {
                         .padding(.top, 2)
                 }
 
+                Text("未来日期不能提前记工")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textTertiary)
+
                 Spacer(minLength: 0)
             }
             .padding(.top, 10)
@@ -117,8 +129,11 @@ struct DateSelectSheet: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("确定") {
-                        var final = selection
-                        if final.isEmpty { final = Set(initialDates.map { calendar.startOfDay(for: $0) }) }
+                        var final = selection.filter { calendar.startOfDay(for: $0) <= todayStart }
+                        if final.isEmpty {
+                            final = Set(initialDates.map { calendar.startOfDay(for: $0) }).filter { $0 <= todayStart }
+                        }
+                        if final.isEmpty { final = [todayStart] }
                         onDone(final)
                         dismiss()
                     }
@@ -133,7 +148,9 @@ struct DateSelectSheet: View {
     private func dayButton(_ date: Date) -> some View {
         let selected = selection.contains(date)
         let today = calendar.isDateInToday(date)
+        let future = calendar.startOfDay(for: date) > todayStart
         return Button {
+            guard !future else { return }
             if allowsMulti {
                 if selection.contains(date) {
                     if selection.count > 1 { selection.remove(date) }
@@ -160,8 +177,10 @@ struct DateSelectSheet: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity)
+            .opacity(future ? 0.35 : 1)
         }
         .buttonStyle(.plain)
+        .disabled(future)
     }
 
     private func shiftMonth(_ delta: Int) {
