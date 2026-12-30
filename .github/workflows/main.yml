@@ -1,13 +1,22 @@
 name: Build TrollStore IPA
 
+# 推送到 main / master、定时自动重试，或在 Actions 页面手动点 "Run workflow" 都会触发
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+  schedule:
+    # 每 30 分钟自动新建一次运行：GitHub 的 macOS 云机器缺货，抢到机器就会自动编译
+    - cron: '*/30 * * * *'
 
 jobs:
   build-ipa:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        # 两条 macOS 机器队列同时排，哪条先抢到就用哪条：Intel 版 macOS 15 / 最新版 macOS 26（arm64）
+        runner: [ macos-15-intel, macos-26 ]
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
@@ -16,6 +25,7 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # 不签名编译（巨魔 TrollStore 安装时会自动签名）
       - name: Build unsigned app
         run: |
           xcodebuild \
@@ -39,6 +49,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JiGong-TrollStore-IPA
+          name: JiGong-TrollStore-IPA-${{ matrix.runner }}
           path: JiGong.ipa
           if-no-files-found: error
