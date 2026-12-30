@@ -32,6 +32,34 @@ private struct NumberInputSheet: View {
                 Text(prompt.title)
                     .font(.system(size: 14))
                     .foregroundColor(Theme.textSecondary)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("快捷选择（点一下直接确定）")
+                        .font(.system(size: 12))
+                        .foregroundColor(Theme.textSecondary)
+                    HStack(spacing: 8) {
+                        ForEach(presets, id: \.self) { value in
+                            Button {
+                                onDone(max(0, value))
+                                dismiss()
+                            } label: {
+                                Text("\(Fmt.days(value))\(prompt.unitText)")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(Theme.blue)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 36)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(Theme.blueLight)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
                 HStack(spacing: 8) {
                     TextField("0", text: $text)
                         .keyboardType(.decimalPad)
@@ -46,7 +74,7 @@ private struct NumberInputSheet: View {
                 .frame(height: 58)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Theme.chip))
 
-                Text("可以输入小数，例如 0.4 个工、1.5 小时")
+                Text("也可以自己输入小数，例如 0.4 个工、1.5 小时")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.textTertiary)
 
@@ -72,12 +100,21 @@ private struct NumberInputSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(240)])
+        .presentationDetents([.height(330)])
         .onAppear {
             text = prompt.initial
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 focused = true
             }
+        }
+    }
+
+    private var presets: [Double] {
+        switch prompt.kind {
+        case .workDays: return [0.5, 1, 1.5, 2]
+        case .workHours: return [4, 6, 8, 10]
+        case .overtimeHours: return [1, 2, 3, 4]
+        case .overtimeDays: return [0.5, 1, 1.5, 2]
         }
     }
 }
@@ -1065,7 +1102,17 @@ struct RecordEditorView: View {
         if continueAfter {
             resetForContinue()
         } else {
-            dismiss()
+            finishAndDismiss()
+        }
+    }
+
+    /// 关闭编辑页；如果是从“当日明细”里补记的，顺便把明细弹窗也关掉
+    private func finishAndDismiss() {
+        dismiss()
+        if let onSaved = context.onSaved {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                onSaved()
+            }
         }
     }
 
@@ -1097,7 +1144,7 @@ struct RecordEditorView: View {
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)
         )
         store.addFinance(item)
-        dismiss()
+        finishAndDismiss()
     }
 
     private func saveEdit() {
@@ -1107,7 +1154,7 @@ struct RecordEditorView: View {
             r.createdAt = existing.createdAt
             store.updateRecord(r)
             store.deletePhotoFiles(removedPhotos)
-            dismiss()
+            finishAndDismiss()
         } else if let fin = context.finance {
             var f = fin
             f.date = calendar.startOfDay(for: selectedDates.sorted().first ?? fin.date)
@@ -1116,7 +1163,7 @@ struct RecordEditorView: View {
             f.amount = max(0, parseNumber(financeAmountText))
             f.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             store.updateFinance(f)
-            dismiss()
+            finishAndDismiss()
         }
     }
 
