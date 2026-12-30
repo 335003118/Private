@@ -1,6 +1,20 @@
 import SwiftUI
 
-/// 统计页：按年汇总工钱、上班个工、加班小时，带 12 个月柱状图和明细
+private struct MonthStat: Identifiable {
+    let month: Int
+    var amount: Double = 0
+    var workDays: Double = 0
+    var overtimeHours: Double = 0
+    var count: Int = 0
+
+    init(month: Int) {
+        self.month = month
+    }
+
+    var id: Int { month }
+}
+
+/// 统计页：按年汇总工钱、上班个工、加班小时，并逐月列出每月工钱/个工/加班
 struct StatsView: View {
     @EnvironmentObject var store: WorkStore
 
@@ -29,19 +43,19 @@ struct StatsView: View {
     private var yearOvertime: Double { store.totalOvertimeHours(yearRecords) }
     private var yearQuantityCount: Int { store.quantityCount(yearRecords) }
 
-    private var monthlyAmounts: [Double] {
-        (1...12).map { month in
-            guard let date = monthDate(month) else { return 0 }
-            return store.totalAmount(store.records(projectID: project.id, inMonthOf: date))
+    /// 1~12 月每月的工钱、个工、加班小时
+    private var monthlyStats: [MonthStat] {
+        var rows = (1...12).map { MonthStat(month: $0) }
+        for record in yearRecords {
+            let month = calendar.component(.month, from: record.date)
+            guard month >= 1, month <= 12 else { continue }
+            let index = month - 1
+            rows[index].amount += record.amount
+            rows[index].workDays += record.workDays(standardHours: store.settings.standardHours)
+            rows[index].overtimeHours += record.overtimeHours
+            rows[index].count += 1
         }
-    }
-
-    private func monthDate(_ month: Int) -> Date? {
-        var comps = DateComponents()
-        comps.year = year
-        comps.month = month
-        comps.day = 1
-        return calendar.date(from: comps)
+        return rows
     }
 
     var body: some View {
@@ -56,7 +70,7 @@ struct StatsView: View {
                     quantityCount: yearQuantityCount,
                     hidden: $hideMoney
                 )
-                chartCard
+                monthlyStatsCard
                 financeCard
                 detailSection
             }
@@ -138,44 +152,82 @@ struct StatsView: View {
         }
     }
 
-    // MARK: - 柱状图
+    // MARK: - 每月统计表（工钱 / 个工 / 加班）
 
-    private var chartCard: some View {
-        let amounts = monthlyAmounts
-        let maxValue = max(amounts.max() ?? 0, 1)
+    private var monthlyStatsCard: some View {
+        let stats = monthlyStats
         let currentMonth = calendar.component(.month, from: Date())
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("每月工钱（元）")
+            HStack(alignment: .firstTextBaseline) {
+                Text("每月统计")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Theme.textPrimary)
                 Spacer()
-                Text("最高 \(Fmt.money(amounts.max() ?? 0))")
+                Text("全年 \(yearRecords.count) 笔")
                     .font(.system(size: 12))
                     .foregroundColor(Theme.textSecondary)
             }
 
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(1...12, id: \.self) { month in
-                    let value = amounts[month - 1]
-                    let isCurrent = (year == currentYear && month == currentMonth)
-                    VStack(spacing: 3) {
-                        Spacer(minLength: 0)
-                        Text(value > 0 ? Fmt.shortMoney(value) : "")
-                            .font(.system(size: 8))
-                            .foregroundColor(Theme.textSecondary)
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Text("月份")
+                        .frame(width: 40, alignment: .leading)
+                    Text("工钱(元)")
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    Text("个工")
+                        .frame(width: 48, alignment: .trailing)
+                    Text("加班(时)")
+                        .frame(width: 56, alignment: .trailing)
+                }
+                .font(.system(size: 11))
+                .foregroundColor(Theme.textSecondary)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 7)
+
+                Divider().background(Theme.separator)
+
+                ForEach(stats) { row in
+                    let isCurrent = (year == currentYear && row.month == currentMonth)
+                    HStack(spacing: 4) {
+                        Text("\(row.month)月")
+                            .font(.system(size: 13, weight: isCurrent ? .bold : .medium))
+                            .foregroundColor(isCurrent ? Theme.blue : (row.count > 0 ? Theme.textPrimary : Theme.textSecondary))
+                            .frame(width: 40, alignment: .leading)
+
+                        Text("¥\(Fmt.money(row.amount))")
+                            .font(.system(size: 14, weight: row.count > 0 ? .semibold : .regular, design: .rounded))
+                            .foregroundColor(row.count > 0 ? Theme.textPrimary : Theme.textTertiary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.55)
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(isCurrent ? Theme.blueDeep : (value > 0 ? Theme.blueSoft : Theme.chip))
-                            .frame(height: value > 0 ? max(4, CGFloat(value / maxValue) * 78) : 3)
-                        Text("\(month)")
-                            .font(.system(size: 10, weight: isCurrent ? .bold : .regular))
-                            .foregroundColor(isCurrent ? Theme.blue : Theme.textTertiary)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+
+                        Text(Fmt.days(row.workDays))
+                            .font(.system(size: 13, weight: row.workDays > 0 ? .semibold : .regular, design: .rounded))
+                            .foregroundColor(row.workDays > 0 ? Theme.blue : Theme.textTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(width: 48, alignment: .trailing)
+
+                        Text(Fmt.hours(row.overtimeHours))
+                            .font(.system(size: 13, weight: row.overtimeHours > 0 ? .semibold : .regular, design: .rounded))
+                            .foregroundColor(row.overtimeHours > 0 ? Theme.orange : Theme.textTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(width: 56, alignment: .trailing)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 112, alignment: .bottom)
+                    .padding(.horizontal, 6)
+                    .frame(height: 36)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isCurrent ? Theme.blueLight.opacity(0.9) : Color.clear)
+                    )
+
+                    if row.month != 12 {
+                        Divider()
+                            .background(Theme.separator.opacity(0.6))
+                            .padding(.leading, 6)
+                    }
                 }
             }
         }
