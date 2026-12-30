@@ -1,171 +1,193 @@
 import SwiftUI
-import Foundation
 
-// MARK: - 卡片背景
+// MARK: - 白色卡片
 
-struct CardBackground: ViewModifier {
-    var padding: CGFloat
-    var cornerRadius: CGFloat
+struct PanelModifier: ViewModifier {
+    var padding: CGFloat = 16
+    var radius: CGFloat = 16
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .background(Color.white, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Theme.separator.opacity(0.55), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .stroke(Theme.separator.opacity(0.75), lineWidth: 0.6)
             )
     }
 }
 
 extension View {
-    func card(padding: CGFloat = 16, cornerRadius: CGFloat = 20) -> some View {
-        modifier(CardBackground(padding: padding, cornerRadius: cornerRadius))
+    func panel(padding: CGFloat = 16, radius: CGFloat = 16) -> some View {
+        modifier(PanelModifier(padding: padding, radius: radius))
     }
 }
 
-// MARK: - 本月 / 本年汇总大卡片
+// MARK: - 圆角小按钮（1个工 / 选工天 / 补休…）
 
-struct SummaryCard: View {
+struct PillButton: View {
     let title: String
-    let wage: Double
-    let days: Int
-    let hours: Double
-    let overtime: Double
+    var selected: Bool
+    var systemImage: String?
+    var action: () -> Void
+
+    init(title: String, selected: Bool = false, systemImage: String? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.selected = selected
+        self.systemImage = systemImage
+        self.action = action
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
+        Button(action: action) {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.85))
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("¥")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                    Text(Fmt.money(wage))
-                        .font(.system(size: 38, weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                }
-                .foregroundColor(.white)
-            }
-
-            HStack(spacing: 0) {
-                statItem(label: "出工", value: "\(days)", unit: "天")
-                divider
-                statItem(label: "工时", value: Fmt.hours(hours), unit: "小时")
-                divider
-                statItem(label: "加班", value: Fmt.hours(overtime), unit: "小时")
-            }
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Theme.accent, Theme.accentDeep],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-        )
-        .shadow(color: Theme.accent.opacity(0.28), radius: 14, x: 0, y: 6)
-    }
-
-    private var divider: some View {
-        Rectangle()
-            .fill(Color.white.opacity(0.22))
-            .frame(width: 1, height: 30)
-            .padding(.horizontal, 12)
-    }
-
-    private func statItem(label: String, value: String, unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.75))
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value)
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                Text(unit)
-                    .font(.system(size: 11, weight: .medium))
-                    .opacity(0.85)
-            }
-            .foregroundColor(.white)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - 单条记工记录行
-
-struct RecordRow: View {
-    let record: WorkRecord
-    let wage: Double
-    let onTap: () -> Void
-    let onDelete: () -> Void
-
-    private var detailText: String {
-        if record.hours > 0 && record.overtimeHours > 0 {
-            return "工时 \(Fmt.hours(record.hours)) 小时 · 加班 \(Fmt.hours(record.overtimeHours)) 小时"
-        }
-        if record.overtimeHours > 0 {
-            return "仅加班 \(Fmt.hours(record.overtimeHours)) 小时"
-        }
-        return "工时 \(Fmt.hours(record.hours)) 小时"
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                VStack(spacing: 1) {
-                    Text(Fmt.dayNumber(record.date))
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                    Text(Fmt.weekdayShort(record.date))
-                        .font(.system(size: 10, weight: .medium))
-                }
-                .foregroundColor(Theme.accent)
-                .frame(width: 44, height: 44)
-                .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(detailText)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Theme.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    if !record.note.isEmpty {
-                        Text(record.note)
-                            .font(.system(size: 12))
-                            .foregroundColor(Theme.textSecondary)
-                            .lineLimit(1)
-                    } else {
-                        Text("日薪 ¥\(Fmt.money(record.dailyWage)) / 天")
-                            .font(.system(size: 12))
-                            .foregroundColor(Theme.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                Spacer(minLength: 6)
-
-                Text("¥\(Fmt.money(wage))")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(Theme.green)
+                    .font(.system(size: 15, weight: .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.75)
+                if let systemImage = systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 11, weight: .semibold))
+                }
             }
-            .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Theme.separator.opacity(0.55), lineWidth: 0.5)
+            .foregroundColor(selected ? .white : Theme.textPrimary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? Theme.blue : Theme.chip)
             )
         }
         .buttonStyle(.plain)
-        .contextMenu {
-            Button(role: .destructive, action: onDelete) {
-                Label("删除", systemImage: "trash")
+    }
+}
+
+// MARK: - 表单行左侧图标
+
+struct RowIcon: View {
+    let systemName: String
+    var color: Color = Theme.textSecondary
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundColor(color)
+            .frame(width: 22, height: 22)
+    }
+}
+
+// MARK: - 蓝色渐变的工钱汇总卡（首页 / 统计页）
+
+struct SummaryCard: View {
+    let title: String
+    let amount: Double
+    let workDays: Double
+    let overtimeHours: Double
+    let quantityCount: Int
+    @Binding var hidden: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundColor(.white.opacity(0.92))
+                    Button {
+                        hidden.toggle()
+                    } label: {
+                        Image(systemName: hidden ? "eye.slash" : "eye")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(.white.opacity(0.95))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(hidden ? "****" : Fmt.money(amount))
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+            }
+
+            Spacer(minLength: 4)
+
+            VStack(alignment: .trailing, spacing: 7) {
+                statLine(label: "上班", value: Fmt.days(workDays), unit: "个工")
+                statLine(label: "加班", value: Fmt.hours(overtimeHours), unit: "小时")
+                statLine(label: "工量", value: "\(quantityCount)", unit: "笔")
             }
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(
+                colors: [Theme.blueSoft, Theme.blue, Theme.blueDeep],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+        .shadow(color: Theme.blue.opacity(0.20), radius: 10, x: 0, y: 5)
+    }
+
+    private func statLine(label: String, value: String, unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label)
+                .font(.system(size: 13))
+                .foregroundColor(.white.opacity(0.92))
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundColor(.white)
+            Text(unit)
+                .font(.system(size: 12))
+                .foregroundColor(.white.opacity(0.92))
+        }
+        .lineLimit(1)
+    }
+}
+
+// MARK: - 底部主按钮
+
+struct BottomBarButton: View {
+    let title: String
+    var filled: Bool
+    var destructive: Bool
+    var action: () -> Void
+
+    init(title: String, filled: Bool = true, destructive: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.filled = filled
+        self.destructive = destructive
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(textColor)
+                .frame(maxWidth: .infinity)
+                .frame(height: 46)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(filled ? (destructive ? Color.white : Theme.blue) : Color.white)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(borderColor, lineWidth: filled && !destructive ? 0 : 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var textColor: Color {
+        if destructive { return Theme.danger }
+        return filled ? .white : Theme.textPrimary
+    }
+
+    private var borderColor: Color {
+        if destructive { return Theme.danger.opacity(0.85) }
+        return filled ? Color.clear : Theme.separator
     }
 }
