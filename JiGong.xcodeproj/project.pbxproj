@@ -15,12 +15,17 @@
 		B10000000000000000000006 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* Theme.swift */; };
 		B10000000000000000000007 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* Formatters.swift */; };
 		B10000000000000000000008 /* DateHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* DateHelpers.swift */; };
-		B10000000000000000000009 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000009 /* RootView.swift */; };
-		B1000000000000000000000A /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* Components.swift */; };
-		B1000000000000000000000B /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000B /* HomeView.swift */; };
-		B1000000000000000000000C /* RecordEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* RecordEditorView.swift */; };
-		B1000000000000000000000D /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D /* StatsView.swift */; };
-		B1000000000000000000000E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* SettingsView.swift */; };
+		B10000000000000000000009 /* LunarCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000009 /* LunarCalendar.swift */; };
+		B1000000000000000000000A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000A /* RootView.swift */; };
+		B1000000000000000000000B /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000B /* Components.swift */; };
+		B1000000000000000000000C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000C /* HomeView.swift */; };
+		B1000000000000000000000D /* DayDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D /* DayDetailView.swift */; };
+		B1000000000000000000000E /* DateSelectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* DateSelectSheet.swift */; };
+		B1000000000000000000000F /* ProjectEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000F /* ProjectEditSheet.swift */; };
+		B10000000000000000000010 /* RecordEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* RecordEditorView.swift */; };
+		B10000000000000000000011 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000011 /* StatsView.swift */; };
+		B10000000000000000000012 /* ProjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* ProjectsView.swift */; };
+		B10000000000000000000013 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000013 /* SettingsView.swift */; };
 		B10000000000000000000032 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000032 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -33,12 +38,17 @@
 		F10000000000000000000006 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F10000000000000000000007 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		F10000000000000000000008 /* DateHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateHelpers.swift; sourceTree = "<group>"; };
-		F10000000000000000000009 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		F1000000000000000000000A /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
-		F1000000000000000000000B /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
-		F1000000000000000000000C /* RecordEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordEditorView.swift; sourceTree = "<group>"; };
-		F1000000000000000000000D /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
-		F1000000000000000000000E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F10000000000000000000009 /* LunarCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LunarCalendar.swift; sourceTree = "<group>"; };
+		F1000000000000000000000A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F1000000000000000000000B /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		F1000000000000000000000C /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		F1000000000000000000000D /* DayDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayDetailView.swift; sourceTree = "<group>"; };
+		F1000000000000000000000E /* DateSelectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateSelectSheet.swift; sourceTree = "<group>"; };
+		F1000000000000000000000F /* ProjectEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectEditSheet.swift; sourceTree = "<group>"; };
+		F10000000000000000000010 /* RecordEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordEditorView.swift; sourceTree = "<group>"; };
+		F10000000000000000000011 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		F10000000000000000000012 /* ProjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsView.swift; sourceTree = "<group>"; };
+		F10000000000000000000013 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		F10000000000000000000032 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F10000000000000000000064 /* JiGong.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = JiGong.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -107,6 +117,7 @@
 			children = (
 				F10000000000000000000007 /* Formatters.swift */,
 				F10000000000000000000008 /* DateHelpers.swift */,
+				F10000000000000000000009 /* LunarCalendar.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -114,12 +125,16 @@
 		610000000000000000000007 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				F10000000000000000000009 /* RootView.swift */,
-				F1000000000000000000000A /* Components.swift */,
-				F1000000000000000000000B /* HomeView.swift */,
-				F1000000000000000000000C /* RecordEditorView.swift */,
-				F1000000000000000000000D /* StatsView.swift */,
-				F1000000000000000000000E /* SettingsView.swift */,
+				F1000000000000000000000A /* RootView.swift */,
+				F1000000000000000000000B /* Components.swift */,
+				F1000000000000000000000C /* HomeView.swift */,
+				F1000000000000000000000D /* DayDetailView.swift */,
+				F1000000000000000000000E /* DateSelectSheet.swift */,
+				F1000000000000000000000F /* ProjectEditSheet.swift */,
+				F10000000000000000000010 /* RecordEditorView.swift */,
+				F10000000000000000000011 /* StatsView.swift */,
+				F10000000000000000000012 /* ProjectsView.swift */,
+				F10000000000000000000013 /* SettingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -210,12 +225,17 @@
 				B10000000000000000000006 /* Theme.swift in Sources */,
 				B10000000000000000000007 /* Formatters.swift in Sources */,
 				B10000000000000000000008 /* DateHelpers.swift in Sources */,
-				B10000000000000000000009 /* RootView.swift in Sources */,
-				B1000000000000000000000A /* Components.swift in Sources */,
-				B1000000000000000000000B /* HomeView.swift in Sources */,
-				B1000000000000000000000C /* RecordEditorView.swift in Sources */,
-				B1000000000000000000000D /* StatsView.swift in Sources */,
-				B1000000000000000000000E /* SettingsView.swift in Sources */,
+				B10000000000000000000009 /* LunarCalendar.swift in Sources */,
+				B1000000000000000000000A /* RootView.swift in Sources */,
+				B1000000000000000000000B /* Components.swift in Sources */,
+				B1000000000000000000000C /* HomeView.swift in Sources */,
+				B1000000000000000000000D /* DayDetailView.swift in Sources */,
+				B1000000000000000000000E /* DateSelectSheet.swift in Sources */,
+				B1000000000000000000000F /* ProjectEditSheet.swift in Sources */,
+				B10000000000000000000010 /* RecordEditorView.swift in Sources */,
+				B10000000000000000000011 /* StatsView.swift in Sources */,
+				B10000000000000000000012 /* ProjectsView.swift in Sources */,
+				B10000000000000000000013 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -349,7 +369,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -363,7 +383,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jigong.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -378,7 +398,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -392,7 +412,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jigong.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
