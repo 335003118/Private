@@ -34,3 +34,40 @@ workflows:
     artifacts:
       - JiGong.ipa
       - build/Build/Products/Release-iphoneos/JiGong.app
+
+  # ===== 苹果音乐（AppleMusic）=====
+  ios-music:
+    name: Build Apple Music IPA (unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Show Xcode version
+        script: xcodebuild -version
+
+      # 不签名编译（巨魔 TrollStore 安装时会自动签名）
+      - name: Build unsigned app
+        script: |
+          xcodebuild \
+            -project music/AppleMusic.xcodeproj \
+            -scheme AppleMusic \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath music/build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        script: |
+          mkdir -p music/Payload
+          cp -R music/build/Build/Products/Release-iphoneos/AppleMusic.app music/Payload/
+          cd music
+          zip -qry AppleMusic.ipa Payload
+          ls -lh AppleMusic.ipa
+
+    artifacts:
+      - music/AppleMusic.ipa
+      - music/build/Build/Products/Release-iphoneos/AppleMusic.app
